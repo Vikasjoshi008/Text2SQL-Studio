@@ -74,14 +74,15 @@ SQLite · Save QueryHistory per logged-in user
 
 | Layer          | Technology                                     |
 | -------------- | ---------------------------------------------- |
-| Backend API    | FastAPI + Uvicorn                              |
+| Backend API    | Python FastAPI + Uvicorn                       |
 | LLM Framework  | LangChain (`langchain-core`, `langchain-groq`) |
 | LLM Provider   | Groq — `openai/gpt-oss-120b`                   |
 | Output Parsing | Pydantic (`PydanticOutputParser`)              |
 | Database       | SQLite + SQLAlchemy                            |
 | Auth           | JWT (`python-jose`) + bcrypt (`passlib`)       |
-| Frontend       | React + Vite + React Router                    |
-| Styling        | Custom dark-gradient CSS                       |
+| Error Handler  | Custom FastAPI exception handlers, CORS        |
+| Frontend       | React + Vite + React Router DOM                |
+| Styling        | Vanilla CSS                                    |
 
 ---
 
