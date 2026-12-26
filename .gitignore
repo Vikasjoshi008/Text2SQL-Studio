@@ -1,0 +1,24 @@
+# Secrets
+.env
+.env.*
+*.env
+
+# Python / Backend
+venv/
+__pycache__/
+*.pyc
+__pycache__*/
+text2sql.db
+*.sqlite3
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.*
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

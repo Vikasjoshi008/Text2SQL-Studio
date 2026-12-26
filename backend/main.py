@@ -1,0 +1,156 @@
+import os
+import json
+from dotenv import load_dotenv
+
+load_dotenv() 
+
+from fastapi import FastAPI, Request, Depends, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from sqlalchemy.orm import Session
+
+
+from backend.database import Base, engine, get_db
+from backend.models import QueryHistory, User
+from backend.auth import get_current_user
+from backend.auth_routes import router as auth_router
+from backend.workflow import build_workflow
+
+Base.metadata.create_all(bind=engine)
+
+app = FastAPI(title="Text2SQL Studio")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+workflow = build_workflow()
+app.include_router(auth_router)
+
+@app.exception_handler(StarletteHTTPException)
+async def http_exception_handler(request: Request, exc: StarletteHTTPException):
+    if exc.status_code == 404:
+        return JSONResponse(
+            status_code=404,
+            content={
+                "error": "Not Found",
+                "message": f"The requested endpoint '{request.url.path}' does not exist.",
+                "status_code": 404,
+            },
+        )
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={
+            "error": "HTTP Error",
+            "message": str(exc.detail),
+            "status_code": exc.status_code,
+        },
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    return JSONResponse(
+        status_code=422,
+        content={
+            "error": "Validation Error",
+            "message": "Invalid request payload. Please check your input fields.",
+            "details": exc.errors(),
+            "status_code": 422,
+        },
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    return JSONResponse(
+        status_code=500,
+        content={
+            "error": "Internal Server Error",
+            "message": "Something went wrong while processing your request. Please try again.",
+            "status_code": 500,
+        },
+    )
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.post("/generate")
+def generate(
+    payload: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    database_context = payload.get("database_context", "")
+    question = payload.get("question", "")
+
+    result = workflow.invoke({
+        "database_context": database_context,
+        "question": question,
+    })
+
+    output = result["output"]
+    ticket = result["ticket"]
+
+    history = QueryHistory(
+        user_id=current_user.id,
+        database_context=database_context,
+        question=question,
+        sql_query=output.sql_query,
+        explanation=output.explanation,
+        tables_used=json.dumps(output.tables_used),
+        conditions_applied=json.dumps(output.conditions_applied),
+        ticket_json=json.dumps(ticket.model_dump()),
+    )
+    db.add(history)
+    db.commit()
+    db.refresh(history)
+
+    return {
+        "id": history.id,
+        "sql_query": output.sql_query,
+        "explanation": output.explanation,
+        "tables_used": output.tables_used,
+        "conditions_applied": output.conditions_applied,
+        "ticket": ticket.model_dump(),
+        "created_at": history.created_at.isoformat() or None,
+    }
+
+@app.get("/history")
+def get_history(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    rows = (
+        db.query(QueryHistory)
+        .filter(QueryHistory.user_id == current_user.id)
+        .order_by(QueryHistory.id.desc())
+        .limit(50)
+        .all()
+    )
+    return [
+        {
+            "id": r.id,
+            "database_context": r.database_context,
+            "question": r.question,
+            "sql_query": r.sql_query,
+            "explanation": r.explanation,
+            "tables_used": json.loads(r.tables_used), # type: ignore
+            "conditions_applied": json.loads(r.conditions_applied), # type: ignore
+            "ticket": json.loads(r.ticket_json), # type: ignore
+            "created_at": r.created_at.isoformat() if r.created_at else None, # type: ignore
+        }
+        for r in rows
+    ]
