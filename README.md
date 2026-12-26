@@ -239,17 +239,6 @@ Unknown routes return structured `404` JSON; validation errors return `422`; une
 
 ---
 
-## Deployment Notes
-
-- SPA fallback rewrites for `/login`, `/signup`, `/history`:
-  - **Vercel:** `vercel.json` → `{ "rewrites": [{ "source": "/(.*)", "destination": "/" }] }`
-  - **Netlify:** `public/_redirects` → `/* /index.html 200`
-  - **Nginx:** `try_files $uri $uri/ /index.html;`
-- Add your production frontend origin to FastAPI CORS before deploying.
-- SQLite works with a persistent volume on Railway/Render. Managed alternatives: Turso, Cloudflare D1.
-
----
-
 ## Author
 
 **Vikas**  
