@@ -32,6 +32,8 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [execResult, setExecResult] = useState(null);
+  const [execLoading, setExecLoading] = useState(false);
 
   const handleLogout = () => {
     clearAuth();
@@ -46,6 +48,7 @@ export default function Home() {
     setLoading(true);
     setError("");
     setResult(null);
+    setExecResult(null);
     setCopied(false);
 
     try {
@@ -79,10 +82,31 @@ export default function Home() {
     setTimeout(() => setCopied(false), 1800);
   };
 
+  const handleExecute = async () => {
+    if (!result?.sql_query) return;
+    setExecLoading(true);
+    setExecResult(null);
+    try {
+      const data = await apiFetch("/execute", {
+        method: "POST",
+        body: JSON.stringify({
+          database_context: databaseContext,
+          sql_query: result.sql_query,
+        }),
+      });
+      setExecResult(data);
+    } catch (e) {
+      setExecResult({ success: false, error: e.message });
+    } finally {
+      setExecLoading(false);
+    }
+  };
+
   const applyPreset = (preset) => {
     setDatabaseContext(preset.database_context);
     setQuestion(preset.question);
     setResult(null);
+    setExecResult(null);
     setError("");
   };
 
@@ -205,6 +229,80 @@ export default function Home() {
             <pre className="sql-block">{result.sql_query}</pre>
           </div>
 
+          <div style={{ marginTop: "0.25rem" }}>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={handleExecute}
+              disabled={execLoading}
+            >
+              {execLoading ? "Running Query..." : "Run Query"}
+            </button>
+
+            {execResult && (
+              <div style={{ marginTop: "1rem" }}>
+                {execResult.success ? (
+                  execResult.rows.length > 0 ? (
+                    <div style={{ overflowX: "auto" }}>
+                      <table
+                        style={{
+                          width: "100%",
+                          borderCollapse: "collapse",
+                          fontSize: "0.85rem",
+                        }}
+                      >
+                        <thead>
+                          <tr>
+                            {execResult.columns.map((col) => (
+                              <th
+                                key={col}
+                                style={{
+                                  textAlign: "left",
+                                  padding: "0.55rem 0.65rem",
+                                  borderBottom:
+                                    "1px solid var(--border-strong)",
+                                  color: "#c7d2fe",
+                                }}
+                              >
+                                {col}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {execResult.rows.map((row, idx) => (
+                            <tr key={idx}>
+                              {execResult.columns.map((col) => (
+                                <td
+                                  key={col}
+                                  style={{
+                                    padding: "0.5rem 0.65rem",
+                                    borderBottom: "1px solid var(--border)",
+                                    color: "#e2e8f0",
+                                  }}
+                                >
+                                  {String(row[col] ?? "")}
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : (
+                    <p className="field-hint">
+                      Query executed successfully — 0 rows returned.
+                    </p>
+                  )
+                ) : (
+                  <div className="alert-error">
+                    SQL Error: {execResult.error}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
           <div>
             <div className="section-header">
               <span className="section-title">Explanation</span>
@@ -251,33 +349,6 @@ export default function Home() {
                   <span className="field-hint">None</span>
                 )}
               </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      {result?.ticket && (
-        <section className="result-card">
-          <div className="section-header">
-            <span className="section-title">Support Ticket</span>
-          </div>
-          <div className="meta-grid">
-            <div className="meta-box">
-              <strong>Priority:</strong> {result.ticket.priority}
-            </div>
-            <div className="meta-box">
-              <strong>Assigned Handler:</strong>{" "}
-              {result.ticket.assigned_handler}
-            </div>
-            <div className="meta-box">
-              <strong>Human Review:</strong>{" "}
-              {result.ticket.human_review_required ? "Yes" : "No"}
-            </div>
-            <div className="meta-box">
-              <strong>Ambiguity Flags:</strong>{" "}
-              {result.ticket.ambiguity_flags?.length
-                ? result.ticket.ambiguity_flags.join(", ")
-                : "None"}
             </div>
           </div>
         </section>

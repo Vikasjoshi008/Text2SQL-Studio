@@ -3,7 +3,7 @@ import json
 from dotenv import load_dotenv
 
 load_dotenv() 
-
+from backend.sandbox import execute_sql_sandbox
 from fastapi import FastAPI, Request, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -127,6 +127,22 @@ def generate(
         "ticket": ticket.model_dump(),
         "created_at": history.created_at.isoformat() or None,
     }
+
+@app.post("/execute")
+def execute_sql(
+    payload: dict,
+    current_user: User = Depends(get_current_user),
+):
+    database_context = payload.get("database_context", "")
+    sql_query = payload.get("sql_query", "")
+
+    if not database_context or not sql_query:
+        raise HTTPException(
+            status_code=400,
+            detail="Both database_context and sql_query are required",
+        )
+
+    return execute_sql_sandbox(database_context, sql_query)
 
 @app.get("/history")
 def get_history(
