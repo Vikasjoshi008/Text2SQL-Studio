@@ -86,6 +86,12 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
+    origin = request.headers.get("Origin")
+    headers = {}
+    if origin:
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Allow-Credentials"] = "true"
+    
     return JSONResponse(
         status_code=500,
         content={
@@ -93,6 +99,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
             "message": "Something went wrong while processing your request. Please try again.",
             "status_code": 500,
         },
+        headers=headers,  # <-- THIS IS THE MISSING PIECE
     )
 
 @app.get("/")
