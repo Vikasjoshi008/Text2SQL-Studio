@@ -22,7 +22,12 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Text2SQL Studio")
 
-origins = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
+raw_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173")
+if isinstance(raw_origins, str):
+    origins = [o.strip() for o in raw_origins.split(",") if o.strip()]
+else:
+    origins = ["http://localhost:5173"]
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins= True,
