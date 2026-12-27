@@ -1,14 +1,14 @@
 import os
 import json
-from dotenv import load_dotenv
+from dotenv import load_dotenv # type: ignore[import-not-found]
 
 load_dotenv() 
 from backend.sandbox import execute_sql_sandbox
-from fastapi import FastAPI, Request, Depends, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from fastapi.exceptions import RequestValidationError
-from starlette.exceptions import HTTPException as StarletteHTTPException
+from fastapi import FastAPI, Request, Depends, HTTPException  # type: ignore[import-not-found]
+from fastapi.middleware.cors import CORSMiddleware  # type: ignore[import-not-found]
+from fastapi.responses import JSONResponse  # type: ignore[import-not-found]
+from fastapi.exceptions import RequestValidationError  # type: ignore[import-not-found]
+from starlette.exceptions import HTTPException as StarletteHTTPException  # type: ignore[import-not-found]
 from sqlalchemy.orm import Session
 
 
@@ -28,9 +28,14 @@ if isinstance(raw_origins, str):
 else:
     origins = ["http://localhost:5173"]
 
+# Fallback if empty
+if not origins:
+    origins = ["http://localhost:5173"]
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins= True,
+    allow_origins= origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
