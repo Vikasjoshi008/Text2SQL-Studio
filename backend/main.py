@@ -21,6 +21,8 @@ from backend.workflow import build_workflow
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Text2SQL Studio")
+app.include_router(auth_router)
+
 
 raw_origins = os.getenv("CORS_ORIGINS", "http://localhost:5173")
 if isinstance(raw_origins, str):
@@ -42,7 +44,6 @@ app.add_middleware(
 )
 
 workflow = build_workflow()
-app.include_router(auth_router)
 
 @app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(request: Request, exc: StarletteHTTPException):
