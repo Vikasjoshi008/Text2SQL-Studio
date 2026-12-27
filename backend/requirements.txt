@@ -7,3 +7,9 @@ langchain-core
 langchain-groq
 langchain-google-genai
 grandalf
+sqlalchemy
+passlib[bcrypt]
+bcrypt==4.0.1
+python-jose[cryptography]
+email-validator
+google-auth
