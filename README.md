@@ -354,6 +354,4 @@ https://text2sql-studio-phi.vercel.app
 
 ## Author
 
-**Vikas**  
-LLM Application Engineer — Data Science Internship  
-Innomatics Research Labs · Project 1
+**Vikas**
