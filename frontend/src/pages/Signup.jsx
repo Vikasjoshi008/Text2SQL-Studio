@@ -116,7 +116,6 @@ export default function Signup() {
             <GoogleLogin
               onSuccess={handleGoogleSuccess}
               onError={() => setError("Google login failed")}
-              use_fedcm_for_button={true}
             />
           </div>
           <p className="auth-footer">
