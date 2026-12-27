@@ -1,4 +1,5 @@
 const rawBase = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+
 export const API_BASE = rawBase.replace(/\/+$/, "");
 
 export function getToken() {
@@ -25,11 +26,12 @@ export function getUser() {
 
 export async function apiFetch(path, options = {}) {
   const token = getToken();
+  const cleanPath = path.startsWith("/") ? path : `/${path}`;
+
   const headers = {
     "Content-Type": "application/json",
     ...(options.headers || {}),
   };
-  if (token) headers.Authorization = `Bearer ${token}`;
 
   const isAuthEndpoint = cleanPath.startsWith("/auth/");
   if (token && !isAuthEndpoint) {
@@ -47,5 +49,6 @@ export async function apiFetch(path, options = {}) {
       err.detail || err.message || `Request failed (${res.status})`,
     );
   }
+
   return res.json();
 }
