@@ -79,6 +79,13 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
         },
     )
 
+@app.get("/")
+def root():
+    return {
+        "app": "Text2SQL Studio API",
+        "docs": "/docs",
+        "health": "/health",
+    }
 
 @app.get("/health")
 def health():
