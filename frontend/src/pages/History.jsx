@@ -64,7 +64,7 @@ export default function History() {
         >
           <span className="badge">{user?.email || "User"}</span>
           <Link
-            to="/"
+            to="/app"
             className="preset-btn"
             style={{ textDecoration: "none" }}
           >
@@ -95,7 +95,7 @@ export default function History() {
         {!loading && !error && history.length === 0 && (
           <p className="field-hint" style={{ padding: "1rem 0" }}>
             No queries generated yet.{" "}
-            <Link to="/" style={{ color: "#a5b4fc" }}>
+            <Link to="/app" style={{ color: "#a5b4fc" }}>
               Generate your first SQL query
             </Link>
           </p>

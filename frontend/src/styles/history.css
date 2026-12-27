@@ -1,0 +1,41 @@
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.history-item {
+  text-align: left;
+}
+
+.history-item-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+
+.history-question {
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+
+.history-schema {
+  margin-bottom: 0.5rem;
+  font-family: var(--font-mono);
+}
+
+.history-sql {
+  font-size: 0.82rem;
+  margin-bottom: 0.5rem;
+}
+
+.history-empty {
+  padding: 1rem 0;
+}
+
+.history-empty a {
+  color: #a5b4fc;
+}
