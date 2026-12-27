@@ -1,4 +1,5 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+const rawBase = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
+export const API_BASE = rawBase.replace(/\/+$/, "");
 
 export function getToken() {
   return localStorage.getItem("token");
@@ -30,7 +31,16 @@ export async function apiFetch(path, options = {}) {
   };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const isAuthEndpoint = cleanPath.startsWith("/auth/");
+  if (token && !isAuthEndpoint) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const res = await fetch(`${API_BASE}${cleanPath}`, {
+    ...options,
+    headers,
+  });
+
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(
