@@ -1,5 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel, EmailStr
+from fastapi import APIRouter, Depends, HTTPException, status # type: ignore
+from pydantic import BaseModel, EmailStr # type: ignore
 from sqlalchemy.orm import Session
 
 from backend.auth import (
@@ -8,6 +8,8 @@ from backend.auth import (
     hash_password,
     verify_password,
 )
+from backend.auth_google import verify_google_id_token
+from backend.auth import create_access_token, hash_password
 from backend.database import get_db
 from backend.models import User
 
@@ -38,6 +40,40 @@ class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserResponse
+
+
+class GoogleAuthRequest(BaseModel):
+    credential: str
+
+@router.post("/google", response_model=TokenResponse)
+async def google_login(payload: GoogleAuthRequest, db: Session = Depends(get_db)):
+    claims = await verify_google_id_token(payload.credential)
+    email = claims.get("email", "").strip().lower()
+    google_id = claims.get("sub", "")
+    full_name = claims.get("name", "")
+
+    user = db.query(User).filter(User.email == email).first()
+    if user:
+        # Link Google account to existing local user
+        if not user.google_id: # type: ignore
+            user.google_id = google_id
+            user.auth_provider = "google" # type: ignore
+            db.commit()
+            db.refresh(user)
+    else:
+        user = User(
+            email=email,
+            full_name=full_name,
+            google_id=google_id,
+            auth_provider="google",
+            hashed_password=None,
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
+    token = create_access_token({"sub": user.email})
+    return TokenResponse(access_token=token, user=user)
 
 
 @router.post("/signup", response_model=TokenResponse)

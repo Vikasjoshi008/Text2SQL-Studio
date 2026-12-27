@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { apiFetch, setAuth } from "../api";
+import { GoogleLogin } from "@react-oauth/google";
 
 export default function Signup() {
   const navigate = useNavigate();
@@ -18,6 +19,23 @@ export default function Signup() {
       const data = await apiFetch("/auth/signup", {
         method: "POST",
         body: JSON.stringify({ email, password, full_name: fullName }),
+      });
+      setAuth(data.access_token, data.user);
+      navigate("/");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSuccess = async (credentialResponse) => {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await apiFetch("/auth/google", {
+        method: "POST",
+        body: JSON.stringify({ credential: credentialResponse.credential }),
       });
       setAuth(data.access_token, data.user);
       navigate("/");
@@ -77,6 +95,13 @@ export default function Signup() {
             {loading ? "Creating..." : "Sign Up"}
           </button>
         </form>
+
+        <div style={{ marginTop: "1rem", textAlign: "center" }}>
+          <GoogleLogin
+            onSuccess={handleGoogleSuccess}
+            onError={() => setError("Google login failed")}
+          />
+        </div>
         <p className="auth-footer">
           Already have an account? <Link to="/login">Log in</Link>
         </p>
