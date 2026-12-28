@@ -354,4 +354,4 @@ https://text2sql-studio-phi.vercel.app
 
 ## Author
 
-**Vikas**
+**Vikas joshi**
