@@ -1,6 +1,7 @@
 import os
 from dotenv import load_dotenv
 from langchain.chat_models import init_chat_model
+from langfuse.langchain import CallbackHandler
 
 load_dotenv()
 
@@ -15,3 +16,10 @@ def get_llm():
             temperature=0,
         )
     return _llm_instance
+
+def get_langfuse_handler():
+    return CallbackHandler(
+        public_key=os.getenv("LANGFUSE_PUBLIC_KEY"),
+        secret_key=os.getenv("LANGFUSE_SECRET_KEY"),
+        host=os.getenv("LANGFUSE_HOST", "https://cloud.langfuse.com"),
+    )

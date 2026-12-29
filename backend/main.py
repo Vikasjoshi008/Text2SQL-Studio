@@ -18,6 +18,7 @@ from backend.models import QueryHistory, User
 from backend.auth import get_current_user
 from backend.auth_routes import router as auth_router
 from backend.workflow import build_workflow
+from backend.llm_config import get_langfuse_handler
 
 Base.metadata.create_all(bind=engine)
 
@@ -137,10 +138,15 @@ def generate(
             },
         )
 
-    result = workflow.invoke({
-        "database_context": database_context,
-        "question": question,
-    })
+    langfuse_handler = get_langfuse_handler()
+
+    result = workflow.invoke(
+        {
+            "database_context": database_context,
+            "question": question,
+        },
+        config={"callbacks": [langfuse_handler]},
+    )
 
     output = result["output"]
     ticket = result["ticket"]
