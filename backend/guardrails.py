@@ -3,17 +3,17 @@ from typing import List, Tuple
 
 # Keywords that indicate destructive or prompt-injection attempts
 INJECTION_PATTERNS = [
-    r"ignore\s+(all\s+)?(previous|prior)\s+instructions",
-    r"disregard\s+(all\s+)?(previous|prior)\s+instructions",
-    r"forget\s+(all\s+)?(previous|prior)\s+instructions",
-    r"system\s*prompt",
-    r"you\s+are\s+now\s+",
-    r"drop\s+table",
-    r"truncate\s+table",
-    r"delete\s+from",
-    r"alter\s+table",
-    r"insert\s+into",
-    r"update\s+\w+\s+set",
+    (r"ignore\s+(all\s+)?(previous|prior)\s+instructions", "prompt injection attempt"),
+    (r"disregard\s+(all\s+)?(previous|prior)\s+instructions", "prompt injection attempt"),
+    (r"forget\s+(all\s+)?(previous|prior)\s+instructions", "prompt injection attempt"),
+    (r"system\s*prompt", "attempt to access system prompt"),
+    (r"you\s+are\s+now\s+", "role override attempt"),
+    (r"drop\s+table", "destructive SQL instruction"),
+    (r"truncate\s+table", "destructive SQL instruction"),
+    (r"delete\s+from", "destructive SQL instruction"),
+    (r"alter\s+table", "destructive SQL instruction"),
+    (r"insert\s+into", "write SQL instruction"),
+    (r"update\s+\w+\s+set", "write SQL instruction"),
 ]
 
 DESTRUCTIVE_SQL_KEYWORDS = [
@@ -63,10 +63,10 @@ def validate_input(database_context: str, question: str) -> Tuple[bool, List[str
 
     # Prompt injection / destructive intent detection
     combined = f"{database_context} {question}".lower()
-    for pattern in INJECTION_PATTERNS:
+    for pattern, reason in INJECTION_PATTERNS:
         if re.search(pattern, combined):
             errors.append(
-                f"Potential unsafe instruction detected (matched: {pattern})."
+                f"Input blocked: {reason}. Please ask a normal data query instead."
             )
             break
 
