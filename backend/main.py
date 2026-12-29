@@ -140,11 +140,19 @@ def generate(
             },
         )
 
-    # 2. Redis cache check (only cache LLM output, not per-user history)
+    # 2. Redis cache check
     cached = get_cached_result(database_context, question)
+
     if cached:
         output_dict = cached["output"]
         ticket_dict = cached["ticket"]
+        output_ok, output_errors = validate_output(
+            database_context=database_context,
+            question=question,
+            sql_query=output_dict["sql_query"],
+            tables_used=output_dict["tables_used"],
+            conditions_applied=output_dict["conditions_applied"],
+        )
     else:
         langfuse_handler = get_langfuse_handler()
         result = workflow.invoke(
@@ -161,41 +169,26 @@ def generate(
         output_dict = output.model_dump()
         ticket_dict = ticket.model_dump()
 
-        set_cached_result(
-            database_context,
-            question,
-            {"output": output_dict, "ticket": ticket_dict},
+        output_ok, output_errors = validate_output(
+            database_context=database_context,
+            question=question,
+            sql_query=output.sql_query,
+            tables_used=output.tables_used,
+            conditions_applied=output.conditions_applied,
         )
 
-    langfuse_handler = get_langfuse_handler()
-
-    result = workflow.invoke(
-        {
-            "database_context": database_context,
-            "question": question,
-        },
-        config={"callbacks": [langfuse_handler]},
-    )
-    get_client().flush()
-    
-    output = result["output"]
-    ticket = result["ticket"]
-
-    # 2. Output Guardrails
-    output_ok, output_errors = validate_output(
-        database_context=database_context,
-        question=question,
-        sql_query=output.sql_query,
-        tables_used=output.tables_used,
-        conditions_applied=output.conditions_applied,
-    )
+        if output_ok:
+            set_cached_result(
+                database_context,
+                question,
+                {"output": output_dict, "ticket": ticket_dict},
+            )
 
     if not output_ok:
-        # Force safe fallback ticket
-        ticket.priority = "HUMAN_REVIEW"
-        ticket.assigned_handler = "Human Review Team"
-        ticket.human_review_required = True
-        ticket.explanation = (
+        ticket_dict["priority"] = "HUMAN_REVIEW"
+        ticket_dict["assigned_handler"] = "Human Review Team"
+        ticket_dict["human_review_required"] = True
+        ticket_dict["explanation"] = (
             f"Output validation flagged issues: {'; '.join(output_errors)}"
         )
 
@@ -203,11 +196,11 @@ def generate(
         user_id=current_user.id,
         database_context=database_context,
         question=question,
-        sql_query=output.sql_query,
-        explanation=output.explanation,
-        tables_used=json.dumps(output.tables_used),
-        conditions_applied=json.dumps(output.conditions_applied),
-        ticket_json=json.dumps(ticket.model_dump()),
+        sql_query=output_dict["sql_query"],
+        explanation=output_dict["explanation"],
+        tables_used=json.dumps(output_dict["tables_used"]),
+        conditions_applied=json.dumps(output_dict["conditions_applied"]),
+        ticket_json=json.dumps(ticket_dict),
     )
     db.add(history)
     db.commit()
@@ -215,11 +208,11 @@ def generate(
 
     return {
         "id": history.id,
-        "sql_query": output.sql_query,
-        "explanation": output.explanation,
-        "tables_used": output.tables_used,
-        "conditions_applied": output.conditions_applied,
-        "ticket": ticket.model_dump(),
+        "sql_query": output_dict["sql_query"],
+        "explanation": output_dict["explanation"],
+        "tables_used": output_dict["tables_used"],
+        "conditions_applied": output_dict["conditions_applied"],
+        "ticket": ticket_dict,
         "guardrail_warnings": output_errors,
         "created_at": history.created_at.isoformat() or None,
     }
