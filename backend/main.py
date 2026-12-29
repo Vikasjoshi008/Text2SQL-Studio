@@ -3,6 +3,7 @@ import json
 from dotenv import load_dotenv # type: ignore[import-not-found]
 
 load_dotenv() 
+from backend.guardrails import validate_input, validate_output
 from backend.sandbox import execute_sql_sandbox
 from fastapi import FastAPI, Request, Depends, HTTPException  # type: ignore[import-not-found]
 from fastapi.middleware.cors import CORSMiddleware  # type: ignore[import-not-found]
@@ -124,6 +125,18 @@ def generate(
     database_context = payload.get("database_context", "")
     question = payload.get("question", "")
 
+    # 1. Input Guardrails
+    input_ok, input_errors = validate_input(database_context, question)
+    if not input_ok:
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": "Input blocked by guardrails",
+                "message": "; ".join(input_errors),
+                "reasons": input_errors,
+            },
+        )
+
     result = workflow.invoke({
         "database_context": database_context,
         "question": question,
@@ -131,6 +144,24 @@ def generate(
 
     output = result["output"]
     ticket = result["ticket"]
+
+    # 2. Output Guardrails
+    output_ok, output_errors = validate_output(
+        database_context=database_context,
+        question=question,
+        sql_query=output.sql_query,
+        tables_used=output.tables_used,
+        conditions_applied=output.conditions_applied,
+    )
+
+    if not output_ok:
+        # Force safe fallback ticket
+        ticket.priority = "HUMAN_REVIEW"
+        ticket.assigned_handler = "Human Review Team"
+        ticket.human_review_required = True
+        ticket.explanation = (
+            f"Output validation flagged issues: {'; '.join(output_errors)}"
+        )
 
     history = QueryHistory(
         user_id=current_user.id,
@@ -153,6 +184,7 @@ def generate(
         "tables_used": output.tables_used,
         "conditions_applied": output.conditions_applied,
         "ticket": ticket.model_dump(),
+        "guardrail_warnings": output_errors,
         "created_at": history.created_at.isoformat() or None,
     }
 
