@@ -1,7 +1,7 @@
 import os
 import json
 import hashlib
-import importlib
+from upstash_redis import Redis
 
 _redis = None
 
@@ -9,11 +9,10 @@ _redis = None
 def get_redis():
     global _redis
     if _redis is None:
-        Redis = importlib.import_module("upstash_redis").Redis
-        _redis = Redis(
-            url=os.getenv("UPSTASH_REDIS_REST_URL"),
-            token=os.getenv("UPSTASH_REDIS_REST_TOKEN"),
-        )
+        url = os.getenv("UPSTASH_REDIS_REST_URL", "").strip()
+        token = os.getenv("UPSTASH_REDIS_REST_TOKEN", "").strip()
+        print(f"[CACHE] URL={url[:35]}... TOKEN_LEN={len(token)}")
+        _redis = Redis(url=url, token=token)
     return _redis
 
 
@@ -27,10 +26,11 @@ def get_cached_result(database_context: str, question: str):
     try:
         key = make_cache_key(database_context, question)
         raw = get_redis().get(key)
+        print(f"[CACHE] GET {key[:25]} -> {'HIT' if raw else 'MISS'}")
         if raw:
             return json.loads(raw)
-    except Exception:
-        # Cache failures should never break generation
+    except Exception as e:
+        print(f"[CACHE] GET ERROR: {type(e).__name__}: {e}")
         return None
     return None
 
@@ -39,6 +39,6 @@ def set_cached_result(database_context: str, question: str, result: dict, ttl_se
     try:
         key = make_cache_key(database_context, question)
         get_redis().set(key, json.dumps(result), ex=ttl_seconds)
-    except Exception:
-        # Silently ignore cache write failures
-        pass
+        print(f"[CACHE] SET {key[:25]} -> OK")
+    except Exception as e:
+        print(f"[CACHE] SET ERROR: {type(e).__name__}: {e}")
