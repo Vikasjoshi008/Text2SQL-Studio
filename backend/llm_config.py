@@ -17,5 +17,10 @@ def get_llm():
         )
     return _llm_instance
 
+_langfuse_handler = None
+
 def get_langfuse_handler():
-    return CallbackHandler()
+    global _langfuse_handler
+    if _langfuse_handler is None:
+        _langfuse_handler = CallbackHandler()
+    return _langfuse_handler
