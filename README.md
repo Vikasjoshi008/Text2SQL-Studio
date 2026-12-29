@@ -325,21 +325,6 @@ Open `http://localhost:5173`.
   }
   ```
 
-### Google Cloud Console
-
-Add to **Authorized JavaScript origins**:
-
-```text
-http://localhost:5173
-https://text2sql-studio-phi.vercel.app
-```
-
-### Render Free Tier Notes
-
-- Render Free tier sleeps after 15 minutes of inactivity.
-- Before testing auth, open `/health` and wait for `{"status":"ok"}` to wake the service.
-- `/tmp/text2sql.db` is ephemeral on free tier — data resets on redeploy. For persistence, attach a Render Disk and point `SQLITE_DB_PATH` to the disk path (e.g. `/var/data/text2sql.db`).
-
 ---
 
 ## Security Notes
