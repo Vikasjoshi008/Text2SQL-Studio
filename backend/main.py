@@ -20,6 +20,7 @@ from backend.auth_routes import router as auth_router
 from backend.workflow import build_workflow
 from backend.llm_config import get_langfuse_handler
 from langfuse import get_client  # type: ignore[import-not-found]
+from backend.cache import get_cached_result, set_cached_result
 
 Base.metadata.create_all(bind=engine)
 
@@ -137,6 +138,33 @@ def generate(
                 "message": "; ".join(input_errors),
                 "reasons": input_errors,
             },
+        )
+
+    # 2. Redis cache check (only cache LLM output, not per-user history)
+    cached = get_cached_result(database_context, question)
+    if cached:
+        output_dict = cached["output"]
+        ticket_dict = cached["ticket"]
+    else:
+        langfuse_handler = get_langfuse_handler()
+        result = workflow.invoke(
+            {
+                "database_context": database_context,
+                "question": question,
+            },
+            config={"callbacks": [langfuse_handler]},
+        )
+        get_client().flush()
+
+        output = result["output"]
+        ticket = result["ticket"]
+        output_dict = output.model_dump()
+        ticket_dict = ticket.model_dump()
+
+        set_cached_result(
+            database_context,
+            question,
+            {"output": output_dict, "ticket": ticket_dict},
         )
 
     langfuse_handler = get_langfuse_handler()
