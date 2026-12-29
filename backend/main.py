@@ -21,6 +21,9 @@ from backend.workflow import build_workflow
 from backend.llm_config import get_langfuse_handler
 from langfuse import get_client  # type: ignore[import-not-found]
 
+if not get_client().auth_check():
+    print("LANGFUSE AUTH FAILED - check keys and host")
+
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Text2SQL Studio")
