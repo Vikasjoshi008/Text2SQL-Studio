@@ -1,7 +1,7 @@
 import os
 import json
 import hashlib
-from upstash_redis import Redis
+import importlib
 
 _redis = None
 
@@ -9,6 +9,7 @@ _redis = None
 def get_redis():
     global _redis
     if _redis is None:
+        Redis = importlib.import_module("upstash_redis").Redis
         _redis = Redis(
             url=os.getenv("UPSTASH_REDIS_REST_URL"),
             token=os.getenv("UPSTASH_REDIS_REST_TOKEN"),
