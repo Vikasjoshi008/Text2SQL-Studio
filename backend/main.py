@@ -19,6 +19,7 @@ from backend.auth import get_current_user
 from backend.auth_routes import router as auth_router
 from backend.workflow import build_workflow
 from backend.llm_config import get_langfuse_handler
+from langfuse import get_client  # type: ignore[import-not-found]
 
 Base.metadata.create_all(bind=engine)
 
@@ -147,7 +148,8 @@ def generate(
         },
         config={"callbacks": [langfuse_handler]},
     )
-
+    get_client().flush()
+    
     output = result["output"]
     ticket = result["ticket"]
 
