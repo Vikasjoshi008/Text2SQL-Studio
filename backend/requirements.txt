@@ -15,4 +15,7 @@ email-validator
 google-auth
 psycopg[binary]
 langfuse
+langfuse>=3.9.0
 upstash-redis
+modal
+httpx

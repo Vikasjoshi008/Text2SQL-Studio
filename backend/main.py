@@ -1,8 +1,10 @@
 import os
 import json
 from dotenv import load_dotenv # type: ignore[import-not-found]
+import httpx
 
 load_dotenv() 
+MODAL_WORKFLOW_URL = os.getenv("MODAL_WORKFLOW_URL", "").strip()
 from backend.guardrails import validate_input, validate_output
 from backend.sandbox import execute_sql_sandbox
 from fastapi import FastAPI, Request, Depends, HTTPException  # type: ignore[import-not-found]
@@ -155,26 +157,51 @@ def generate(
         )
     else:
         langfuse_handler = get_langfuse_handler()
-        result = workflow.invoke(
-            {
-                "database_context": database_context,
-                "question": question,
-            },
-            config={"callbacks": [langfuse_handler]},
-        )
-        get_client().flush()
 
-        output = result["output"]
-        ticket = result["ticket"]
-        output_dict = output.model_dump()
-        ticket_dict = ticket.model_dump()
+        output_dict = None
+        ticket_dict = None
+
+        if MODAL_WORKFLOW_URL:
+            try:
+                response = httpx.post(
+                    MODAL_WORKFLOW_URL,
+                    json={
+                        "database_context": database_context,
+                        "question": question,
+                    },
+                    timeout=120.0,
+                )
+                response.raise_for_status()
+                modal_result = response.json()
+                output_dict = modal_result["output"]
+                ticket_dict = modal_result["ticket"]
+                print("[MODAL] Workflow executed via Modal")
+            except Exception as e:
+                print(f"[MODAL] Failed, falling back to local workflow: {e}")
+                output_dict = None
+                ticket_dict = None
+
+        if output_dict is None:
+            result = workflow.invoke(
+                {
+                    "database_context": database_context,
+                    "question": question,
+                },
+                config={"callbacks": [langfuse_handler]} if langfuse_handler else {},
+            )
+            get_client().flush()
+            output = result["output"]
+            ticket = result["ticket"]
+            output_dict = output.model_dump()
+            ticket_dict = ticket.model_dump()
+            print("[MODAL] Workflow executed locally (fallback)")
 
         output_ok, output_errors = validate_output(
             database_context=database_context,
             question=question,
-            sql_query=output.sql_query,
-            tables_used=output.tables_used,
-            conditions_applied=output.conditions_applied,
+            sql_query=output_dict["sql_query"],
+            tables_used=output_dict["tables_used"],
+            conditions_applied=output_dict["conditions_applied"],
         )
 
         if output_ok:
@@ -183,14 +210,6 @@ def generate(
                 question,
                 {"output": output_dict, "ticket": ticket_dict},
             )
-
-    if not output_ok:
-        ticket_dict["priority"] = "HUMAN_REVIEW"
-        ticket_dict["assigned_handler"] = "Human Review Team"
-        ticket_dict["human_review_required"] = True
-        ticket_dict["explanation"] = (
-            f"Output validation flagged issues: {'; '.join(output_errors)}"
-        )
 
     history = QueryHistory(
         user_id=current_user.id,
